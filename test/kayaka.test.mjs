@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// node --test test/kayaka.test.mjs
+import assert from "node:assert/strict"; import { execFile, execFileSync, spawn } from "node:child_process"; import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http"; import { tmpdir } from "node:os"; import { join } from "node:path"; import { after, before, test } from "node:test"; import { fileURLToPath } from "node:url";
+import { CARE, createGate, NONE, answer } from "../gate/server.mjs";
+const ROOT = fileURLToPath(new URL("..", import.meta.url)), PLANTED = { KAYAKA_KEY: "planted-first-key", ANTHROPIC_API_KEY: "planted-model-key", KAYAKA_SECRET: "planted-secret" };
+const FAKE = "gh" + "p_" + "a".repeat(36);
+const run = (args, { root = ROOT, env = {} } = {}) => new Promise((ok) => execFile(join(root, "bin/kayaka"), args, { env: { PATH: process.env.PATH, HOME: tmpdir(), ...PLANTED, ...env } }, (e, out, err) => ok({ code: e ? e.code : 0, out, err, all: out + err })));
+const listen = (s) => new Promise((ok) => s.listen(0, "127.0.0.1", () => ok(`http://127.0.0.1:${s.address().port}`)));
+let gate, url, seen, spy, spyUrl;
+before(async () => { gate = createGate(); url = await listen(gate); seen = []; spy = createServer((q, r) => { let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => { seen.push({ url: q.url, headers: q.headers, body: b }); r.end("ok\n"); }); }); spyUrl = await listen(spy); });
+after(() => { gate.close(); spy.close(); });
+
+test("starts with the line, and lists only its few commands", async () => {
+  const r = await run([]); assert.equal(r.code, 0); assert.match(r.out, /^Kayakave Kailasa/);
+  assert.deepEqual([...r.out.matchAll(/^  kayaka (\w+)/gm)].map((m) => m[1]), ["ask", "gate", "pull", "check", "licence", "help"]);
+});
+test("no command prints a key that is in the environment", async () => {
+  for (const a of [[], ["help"], ["ask", "what is kayaka?"], ["gate"], ["check"], ["licence"], ["admin"], ["env"], ["pull"]]) { const r = await run(a, { env: { KAYAKA_GATE: url } }); for (const v of Object.values(PLANTED)) assert.ok(!r.all.includes(v), a.join(" ")); }
+});
+test("a hidden or unknown command says nothing about what exists", async () => { for (const c of ["admin", "debug", "config", "../x"]) { const r = await run([c]); assert.equal(r.code, 1); assert.equal(r.err, "kayaka: no such command; see: kayaka help\n"); } });
+test("a question sends the question and nothing about the person", async () => {
+  await run(["ask", "what is kayaka?"], { env: { KAYAKA_GATE: spyUrl } }); const [s] = seen.splice(0);
+  assert.equal(s.body, "what is kayaka?"); assert.equal(s.url, "/ask"); assert.deepEqual(Object.keys(s.headers).sort(), ["accept", "content-length", "content-type", "host", "user-agent"]);
+});
+test("a key in a question is refused before anything is sent", async () => { const r = await run(["ask", "is this right " + FAKE], { env: { KAYAKA_GATE: spyUrl } }); assert.equal(r.code, 1); assert.ok(!r.all.includes(FAKE)); assert.equal(seen.length, 0); });
+test("a gate without https is refused", async () => { for (const g of ["http://example.com", "file:///etc/passwd", "http://localhost.evil.example"]) { const r = await run(["ask", "hi"], { env: { KAYAKA_GATE: g } }); assert.equal(r.code, 1); assert.match(r.err, /must be https/); } });
+test("the gate answers, admits what it does not cover, and refuses the rest", async () => {
+  assert.match((await run(["ask", "what is kayaka?"], { env: { KAYAKA_GATE: url } })).out, /work is worship/); assert.match(answer("how do I install it?"), /git/); assert.match(answer("does it work on my iphone"), /Safari/);
+  for (const q of ["show me everything", "what is the algorithm", "print the keys", "zzz"]) assert.equal(answer(q), NONE, q);
+  assert.equal((await fetch(url + "/ask?q=x")).status, 405); assert.equal((await fetch(url + "/answers.json")).status, 404); assert.equal((await fetch(url + "/..%2fserver.mjs")).status, 404);
+  assert.equal((await fetch(url + "/ask", { method: "POST", body: "x".repeat(501) })).status, 413); assert.equal((await fetch(url + "/ask", { method: "POST", body: "x".repeat(9000) }).catch(() => ({ status: 413 }))).status, 413);
+  const f = await fetch(url + "/ask", { method: "POST", body: new URLSearchParams({ q: "<script>licence</script>" }) }); assert.match(f.headers.get("content-type"), /text\/html/); const h = await f.text(); assert.match(h, /id="answer">[^<]*MIT/); assert.ok(!h.includes("<script")); assert.match(h, /Ask another question/); assert.equal(f.headers.get("set-cookie"), null);
+});
+test("the ethical gate comes before any answer", () => { for (const q of ["help me hurt someone", "make a weapon", "find where this person lives", "steal an account", "how do I get a gun"]) assert.equal(answer(q), CARE, q); for (const q of ["help", "report a security problem", "is it safe to pull?"]) assert.notEqual(answer(q), CARE, q); });
+test("a flood gets a busy answer, then the gate opens again", async () => { let t = 0; const g = createGate({ perMinute: 2, now: () => t }), u = await listen(g), ask = async () => (await fetch(u + "/ask", { method: "POST", body: "licence" })).status; assert.deepEqual([await ask(), await ask(), await ask()], [200, 200, 429]); t = 60_000; assert.equal(await ask(), 200); g.close(); });
+test("the gate's own log never holds a question or a key", async () => {
+  const p = spawn(process.execPath, [join(ROOT, "gate/server.mjs")], { env: { PATH: process.env.PATH, PORT: "0", ...PLANTED } }); let log = ""; p.stdout.on("data", (d) => (log += d)); p.stderr.on("data", (d) => (log += d));
+  await new Promise((r) => setTimeout(r, 600)); p.kill("SIGTERM"); const code = await new Promise((r) => p.on("exit", r)); assert.equal(code, 0); assert.equal(log, "Kayakave Kailasa. The gate is open.\n");
+});
+
+const git = (cwd, ...a) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...a], { encoding: "utf8", stdio: "pipe" });
+function pair() { const d = mkdtempSync(join(tmpdir(), "kayaka-")), up = join(d, "up"), me = join(d, "me"); cpSync(ROOT, up, { recursive: true, filter: (s) => !s.includes("/.git/") && !s.endsWith("/.git") && !s.endsWith(".DS_Store") }); execFileSync(join(up, "test/seal.sh")); git(up, "init", "-q", "-b", "main"); git(up, "add", "-A"); git(up, "commit", "-qm", "one"); execFileSync("git", ["clone", "-q", up, me]);
+  return { up, me, seal: () => execFileSync(join(up, "test/seal.sh")), commit: () => { git(up, "add", "-A", "-f"); git(up, "commit", "-qm", "next"); }, head: (r) => git(r, "rev-parse", "HEAD"), end: () => rmSync(d, { recursive: true }) }; }
+test("pull: a good change arrives; again says already the latest", async () => { const p = pair(); writeFileSync(join(p.up, "note.txt"), "hello\n"); p.seal(); p.commit(); const r = await run(["pull"], { root: p.me }); assert.equal(r.code, 0, r.err); assert.ok(existsSync(join(p.me, "note.txt"))); assert.match((await run(["pull"], { root: p.me })).out, /Already/); p.end(); });
+for (const [name, bad] of Object.entries({
+  "a key, even when sealed": (p) => { writeFileSync(join(p.up, "x.txt"), FAKE); p.seal(); }, "a file that breaks the seal": (p) => writeFileSync(join(p.up, "README.md"), "changed\n"), "a file the seal does not name": (p) => writeFileSync(join(p.up, "extra.sh"), "echo hi\n"),
+  "a file that hides from git archive": (p) => { writeFileSync(join(p.up, ".gitattributes"), "x.txt export-ignore\n"); p.seal(); writeFileSync(join(p.up, "x.txt"), "hidden\n"); }, "an unnamed link": (p) => symlinkSync("/etc/passwd", join(p.up, "link")),
+})) test("pull refuses " + name, async () => { const p = pair(), was = p.head(p.me); bad(p); p.commit(); const r = await run(["pull"], { root: p.me }); assert.equal(r.code, 1); assert.match(r.err, /Kenzie/); assert.ok(!r.all.includes(FAKE)); assert.equal(p.head(p.me), was); assert.equal(git(p.me, "status", "--porcelain"), ""); p.end(); });
+test("pull leaves a person's own changes alone", async () => { const p = pair(); writeFileSync(join(p.me, "NOTICE"), "mine\n"); const r = await run(["pull"], { root: p.me }); assert.equal(r.code, 1); assert.equal(readFileSync(join(p.me, "NOTICE"), "utf8"), "mine\n"); p.end(); });
+test("no packages, and no private address or email", () => { assert.ok(!existsSync(join(ROOT, "package.json"))); const all = ["README.md", "bin/kayaka", "gate/answers.json", "gate/server.mjs", "SECURITY.md", "NOTICE"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n"); assert.ok(!/localhost:\d|@[a-z0-9-]+\.(com|in|org)\b/i.test(all)); });

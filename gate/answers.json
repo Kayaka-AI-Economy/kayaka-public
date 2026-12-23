@@ -1,0 +1,11 @@
+[
+  { "words": "what is kayaka who meaning name about", "answer": "Kayaka is a Kannada word for work done with care. \"Kayakave Kailasa\" means work is worship. This is Kayaka's small public door: a few plain shell commands and one place to ask." },
+  { "words": "how install start get setup download begin use", "answer": "Copy the repository with git, then run: ./bin/kayaka help. There is nothing else to install; it uses the shell, git and curl that your machine already has." },
+  { "words": "commands command list help shell", "answer": "ask, gate, pull, check, licence and help. Run ./bin/kayaka help to see what each one does." },
+  { "words": "iphone ipad ios phone mobile safari", "answer": "On an iPhone or iPad, open the gate's address in Safari and type your question. There is no app to install." },
+  { "words": "licence license mit apache open source copy sell reuse", "answer": "You may use this under the MIT License or the Apache License 2.0, whichever you prefer. The copyright is held by Sourabh Sheelwant, 2026." },
+  { "words": "privacy data store log track question questions collect cookies", "answer": "The gate does not write your question down, sets no cookies and asks for no account. Your question travels over https to the gate's host. Please don't send keys, passwords or personal details; the command refuses text that looks like a key." },
+  { "words": "kenzie check safe pull update latest seal protected", "answer": "Kenzie is the local check. When you run kayaka pull, it looks at the new files on your own machine first: they must match their seal and hold nothing that looks like a key. If not, nothing is changed. The seal shows that files are whole; it does not prove who made them." },
+  { "words": "pay payment price cost money free charge subscribe", "answer": "This public door is free, and it takes no payments of any kind." },
+  { "words": "security report bug vulnerability problem leak", "answer": "Please report a security problem privately, through the Security tab of the repository, and not in a public issue." }
+]

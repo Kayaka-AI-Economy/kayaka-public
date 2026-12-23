@@ -1,0 +1,87 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Kayaka, the public command. Plain shell: needs only sh, git, curl and shasum (or sha256sum). It reads no keys and stores nothing.
+set -eu
+unset CDPATH
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+GATE=${KAYAKA_GATE:-}
+[ -n "$GATE" ] || { [ -f "$ROOT/gate/address" ] && GATE=$(head -n 1 "$ROOT/gate/address"); }
+SECRET='(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|glft-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|BEGIN [A-Z ]*PRIVATE KEY|(^|[^0-9a-fA-F])(0x)?[0-9a-fA-F]{64}([^0-9a-fA-F]|$))'
+
+die() { printf 'kayaka: %s\n' "$1" >&2; exit 1; }
+sums() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
+
+help() {
+  cat <<'T'
+Kayakave Kailasa. Work is worship.
+
+  kayaka ask "<question>"   ask Kayaka through its one gate
+  kayaka gate               is the gate open?
+  kayaka pull               get the latest, checked on this machine first
+  kayaka check              are these files whole and free of keys?
+  kayaka licence            MIT or Apache-2.0, at your option
+  kayaka help               this list
+T
+}
+
+gate_ok() {
+  case $GATE in
+    '') die 'the gate has no address yet' ;;
+    https://*) ;;
+    http://127.0.0.1:* | http://localhost:*) ;;
+    *) die 'the gate must be https; nothing was sent' ;;
+  esac
+}
+# -q first: a personal curl settings file is not read, so nothing in it can be sent. No redirects.
+call() { curl -q -sS --max-time 20 --proto '=https,http' "$@" 2>/dev/null; }
+
+ask() {
+  [ "$#" -ge 1 ] && [ -n "$1" ] || die 'ask what? kayaka ask "<question>"'
+  if printf '%s\n' "$*" | grep -Eq -e "$SECRET"; then die 'that looks like it holds a key; nothing was sent'; fi
+  [ "$(printf '%s' "$*" | wc -c)" -le 500 ] || die 'please ask in 500 characters or fewer'
+  gate_ok
+  printf '%s' "$*" | call --fail -H 'content-type: text/plain' --data-binary @- "$GATE/ask" || die 'the gate did not answer, or is busy; please try again in a minute'
+}
+
+gate() { gate_ok; if call --fail -o /dev/null "$GATE/health"; then echo 'The gate is open.'; else die 'the gate did not answer'; fi; }
+
+# Kenzie, the local check. It runs here, never on a server, and tells only file names, never what it found.
+kenzie() { # <folder>
+  ( cd "$1" && [ -f SEAL ] || die 'Kenzie: no seal'
+    sums -c SEAL >/dev/null 2>&1 || die 'Kenzie: the files do not match their seal'
+    find . ! -type d ! -path './.git/*' ! -path ./SEAL | sed 's#^\./##' | LC_ALL=C sort > "$TMP/have"
+    sed 's/^[0-9a-f]*  //' SEAL | LC_ALL=C sort > "$TMP/sealed"
+    cmp -s "$TMP/have" "$TMP/sealed" || die 'Kenzie: a file is here that the seal does not name'
+    found=$(find . -type f ! -path './.git/*' ! -path ./SEAL -exec grep -lE -e "$SECRET" {} + || :)
+    [ -z "$found" ] || die "Kenzie: something like a key is in: $found" )
+}
+tmp() { TMP=$(mktemp -d) && trap 'rm -rf "$TMP"' EXIT && trap 'exit 1' HUP INT TERM; }
+
+check() { tmp; kenzie "$ROOT"; echo 'Kenzie: the files are whole, and no key was found.'; }
+
+pull() {
+  [ -d "$ROOT/.git" ] || die 'this copy did not come from git; get it again instead'
+  [ -z "$(git -C "$ROOT" status --porcelain)" ] || die 'you have changes here; nothing was pulled'
+  git -C "$ROOT" fetch -q origin main 2>/dev/null || die 'could not reach the repository; nothing was changed'
+  new=$(git -C "$ROOT" rev-parse FETCH_HEAD)
+  [ "$new" != "$(git -C "$ROOT" rev-parse HEAD)" ] || { echo 'Already the latest.'; return; }
+  tmp; mkdir "$TMP/new"
+  # Every file exactly as committed; "git archive" would let a file ask to be left out of the check.
+  GIT_INDEX_FILE="$TMP/index" git -C "$ROOT" read-tree "$new"
+  GIT_INDEX_FILE="$TMP/index" git -C "$ROOT" -c core.autocrlf=false checkout-index -a --prefix="$TMP/new/"
+  kenzie "$TMP/new"
+  git -C "$ROOT" merge -q --ff-only "$new" >/dev/null 2>&1 || die 'your copy has gone its own way; nothing was changed'
+  echo 'Kenzie checked it here, and you have the latest.'
+}
+
+main() {
+  cmd=${1:-help}; [ "$#" -eq 0 ] || shift
+  case $cmd in
+    help | -h | --help) help ;;
+    ask) ask "$@" ;;
+    gate | pull | check) "$cmd" ;;
+    licence | license) cat "$ROOT/NOTICE" ;;
+    *) die 'no such command; see: kayaka help' ;;
+  esac
+}
+main "$@"; exit
