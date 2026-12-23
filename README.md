@@ -2,7 +2,7 @@
 
 *Kayakave Kailasa.* Work is worship.
 
-A few plain shell commands and one gate to ask. Nothing to install: it uses the `sh`, `git` and `curl` your machine already has. On an iPhone or iPad, open the gate's address in Safari.
+A few plain shell commands and one gate to ask. Nothing to install: it uses the `sh`, `git` and `curl` your machine already has. On an iPhone or iPad, open [the gate](https://ask-kayaka-production.up.railway.app) in Safari.
 
 ```sh
 ./bin/kayaka help                  # the list
