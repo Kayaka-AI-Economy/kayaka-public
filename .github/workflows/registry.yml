@@ -1,0 +1,36 @@
+# Lists the gate in the official MCP Registry. By hand only: Actions, Publish to MCP Registry, Run workflow.
+# Needs no secret: GitHub itself proves that this repository belongs to Kayaka-AI-Economy.
+name: Publish to MCP Registry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'Kayaka-AI-Economy/kayaka-public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: v1.8.36
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: The files are whole and hold no key
+        run: ./bin/kayaka check
+      - name: Get the publisher and check who made it
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          f=mcp-publisher_linux_amd64.tar.gz; u="https://github.com/modelcontextprotocol/registry/releases/download/$VERSION"
+          curl -fsSL -O "$u/$f" -O "$u/$f.sigstore.json"
+          cosign verify-blob --bundle "$f.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$f"
+          tar xzf "$f" mcp-publisher
+      - run: |
+          "$RUNNER_TEMP/mcp-publisher" validate gate/registry.json
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing gate/registry.json

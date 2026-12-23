@@ -1,0 +1,10 @@
+{
+  "name": "ask-kayaka",
+  "displayName": "Ask Kayaka",
+  "version": "1.0.0",
+  "description": "Ask Kayaka through its one public gate, and get an approved answer word for word.",
+  "author": { "name": "Sourabh Sheelwant", "url": "https://github.com/Kayaka-AI-Economy" },
+  "homepage": "https://ask-kayaka-production.up.railway.app",
+  "repository": "https://github.com/Kayaka-AI-Economy/kayaka-public",
+  "license": "MIT OR Apache-2.0"
+}

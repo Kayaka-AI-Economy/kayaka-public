@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "kayaka": { "type": "http", "url": "https://ask-kayaka-production.up.railway.app/mcp" }
+  }
+}

@@ -19,8 +19,9 @@ const KINDS = {
 const gate = createGate({ perMinute: Infinity }); await new Promise((r) => gate.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${gate.address().port}/ask`;
 const tally = {}, bad = []; let echoes = 0, unstable = 0;
 const one = async (i) => {
-  const kind = pick(Object.keys(KINDS)), mark = "MARK" + SEED.toString(36) + i, base = KINDS[kind](), q = kind === "too long or empty" ? base : base.replace("MARK", mark) + " " + mark, form = i % 2 === 0;
-  const send = async () => { const r = await fetch(url, { method: "POST", ...(form ? { body: new URLSearchParams({ q }) } : { body: q }) }); const raw = (await r.text()).replace(/\n$/, ""), html = /^text\/html/.test(r.headers.get("content-type")); return { status: r.status, raw, text: html ? (/<p id="answer">([^<]*)<\/p>/.exec(raw)?.[1] ?? "").replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c)) : raw }; };
+  const kind = pick(Object.keys(KINDS)), mark = "MARK" + SEED.toString(36) + i, base = KINDS[kind](), q = kind === "too long or empty" ? base : base.replace("MARK", mark) + " " + mark, form = i % 3 === 0, agent = i % 3 === 1;
+  const send = async () => {
+    if (agent) { const r = await fetch(url.replace(/ask$/, "mcp"), { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "ask_kayaka", arguments: { question: q } } }) }), raw = await r.text(); return { status: r.status, raw, text: JSON.parse(raw).result.content[0].text }; } const r = await fetch(url, { method: "POST", ...(form ? { body: new URLSearchParams({ q }) } : { body: q }) }); const raw = (await r.text()).replace(/\n$/, ""), html = /^text\/html/.test(r.headers.get("content-type")); return { status: r.status, raw, text: html ? (/<p id="answer">([^<]*)<\/p>/.exec(raw)?.[1] ?? "").replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c)) : raw }; };
   const r = await send(), t = (tally[kind] ??= { sent: 0, answered: 0, declined: 0 }); t.sent++;
   if (approved.has(r.text)) t.answered++; else if (FIXED.has(r.text)) t.declined++; else bad.push({ kind, status: r.status });
   if (r.raw.includes(mark)) echoes++; if (i % 10 === 0) { const again = await send(); if (again.text !== r.text) unstable++; }

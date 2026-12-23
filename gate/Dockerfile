@@ -1,6 +1,6 @@
 FROM node:24.14.0-bookworm-slim
 WORKDIR /gate
-COPY server.mjs answers.json ./
+COPY server.mjs mcp.mjs answers.json ./
 USER node
 ENV NODE_ENV=production PORT=8080
 EXPOSE 8080

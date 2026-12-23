@@ -3,6 +3,7 @@
 // nothing stored, no question ever logged.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { mcp } from "./mcp.mjs";
 
 const ANSWERS = JSON.parse(readFileSync(new URL("./answers.json", import.meta.url), "utf8")).map((a) => ({ words: new Set(a.words.split(" ")), answer: a.answer }));
 export const NONE = "Kayaka's public answers don't cover that. Try asking what Kayaka is, how to start, or about commands, privacy, pulling safely or the licence.";
@@ -32,18 +33,22 @@ export function createGate({ perMinute = 600, now = Date.now } = {}) {
     const path = (req.url ?? "/").split("?")[0], read = req.method === "GET" || req.method === "HEAD";
     if (path === "/health" && read) return say(200, "open");
     if (path === "/" && read) return say(200, page(), "text/html");
-    if (path !== "/ask") return say(404, "Nothing here.");
-    if (req.method !== "POST") return say(405, "Please send the question with POST.");
+    const agent = path === "/mcp";
+    if (path !== "/ask" && !agent) return say(404, "Nothing here.");
+    if (req.method !== "POST") { res.setHeader("allow", "POST"); return say(405, agent ? "This address is for AI agents. To ask by hand, open the front page." : "Please send the question with POST."); }
+    // A web page elsewhere may not use a visitor's browser to call the agents' address.
+    if (agent && req.headers.origin !== undefined && req.headers.origin !== `https://${req.headers.host}`) return say(403, "This address does not answer other web pages.");
     // One shared limit: no visitor's address is read or kept.
     if (now() - since >= 60_000) { since = now(); n = 0; }
-    const form = String(req.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded");
+    const form = !agent && String(req.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded");
     const reply = (code, text) => (form ? say(code, page(text), "text/html") : say(code, text));
     if (++n > perMinute) return reply(429, "The gate is busy. Please try again in a minute.");
     const parts = []; let size = 0, over = false;
-    req.on("data", (c) => { size += c.length; if (over) return; if (size > MAX) { over = true; parts.length = 0; res.setHeader("connection", "close"); reply(413, "Please ask in 500 characters or fewer."); req.destroySoon?.(); } else parts.push(c); });
+    req.on("data", (c) => { size += c.length; if (over) return; if (size > (agent ? 16000 : MAX)) { over = true; parts.length = 0; res.setHeader("connection", "close"); reply(413, "Please ask in 500 characters or fewer."); req.destroySoon?.(); } else parts.push(c); });
     req.on("end", () => {
       if (over) return;
       const body = Buffer.concat(parts).toString("utf8");
+      if (agent) { const r = mcp(body, req.headers, answer); if (r.body) return say(r.status, JSON.stringify(r.body), "application/json"); res.writeHead(r.status, HEAD); return res.end(); }
       const q = (form ? new URLSearchParams(body).get("q") ?? "" : body).trim();
       if (!q) return reply(400, "Please ask a question."); if (q.length > 500) return reply(413, "Please ask in 500 characters or fewer.");
       reply(200, answer(q));

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "kayaka",
+  "description": "Kayaka's public plugins.",
+  "owner": { "name": "Sourabh Sheelwant", "url": "https://github.com/Kayaka-AI-Economy" },
+  "plugins": [{ "name": "ask-kayaka", "source": "./claude/ask-kayaka", "description": "Ask Kayaka through its one public gate, and get an approved answer word for word." }]
+}

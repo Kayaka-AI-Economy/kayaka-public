@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Kayaka-AI-Economy/ask-kayaka",
+  "title": "Ask Kayaka",
+  "description": "Ask Kayaka's one public gate: approved answers, word for word. No key needed.",
+  "version": "1.0.0",
+  "websiteUrl": "https://ask-kayaka-production.up.railway.app",
+  "repository": { "url": "https://github.com/Kayaka-AI-Economy/kayaka-public", "source": "github", "subfolder": "gate" },
+  "remotes": [{ "type": "streamable-http", "url": "https://ask-kayaka-production.up.railway.app/mcp" }]
+}

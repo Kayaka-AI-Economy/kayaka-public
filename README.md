@@ -17,6 +17,12 @@ A few plain shell commands and one gate to ask. Nothing to install: it uses the 
 - **The gate writes no question down.** It answers from `gate/answers.json` and nothing else.
 - **Kenzie checks here.** Every `pull` is looked at on your machine before anything changes. The seal (`SEAL`) shows the files are whole; it does not prove who made them.
 
+## Ask from Claude and other AI apps
+
+- **Claude Code:** `claude plugin marketplace add Kayaka-AI-Economy/kayaka-public`, then `claude plugin install ask-kayaka@kayaka`
+- **Claude on the web, desktop or phone:** add a custom connector with the address `https://ask-kayaka-production.up.railway.app/mcp`
+- **Other apps that take a remote MCP server:** the same address. No key or account is needed.
+
 ## Licence
 
 Use it under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Copyright 2026 Sourabh Sheelwant.
