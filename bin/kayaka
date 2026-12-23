@@ -49,7 +49,8 @@ gate() { gate_ok; if call --fail -o /dev/null "$GATE/health"; then echo 'The gat
 kenzie() { # <folder>
   ( cd "$1" && [ -f SEAL ] || die 'Kenzie: no seal'
     sums -c SEAL >/dev/null 2>&1 || die 'Kenzie: the files do not match their seal'
-    find . ! -type d ! -path './.git/*' ! -path ./SEAL | sed 's#^\./##' | LC_ALL=C sort > "$TMP/have"
+    # The Mac leaves its hidden file .DS_Store in folders. A plain file of exactly that name is passed over here; it is still searched for keys.
+    find . ! -type d ! -path './.git/*' ! -path ./SEAL ! \( -type f -name .DS_Store \) | sed 's#^\./##' | LC_ALL=C sort > "$TMP/have"
     sed 's/^[0-9a-f]*  //' SEAL | LC_ALL=C sort > "$TMP/sealed"
     cmp -s "$TMP/have" "$TMP/sealed" || die 'Kenzie: a file is here that the seal does not name'
     found=$(find . -type f ! -path './.git/*' ! -path ./SEAL -exec grep -lE -e "$SECRET" {} + || :)

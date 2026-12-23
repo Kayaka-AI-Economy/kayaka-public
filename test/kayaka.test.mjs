@@ -65,5 +65,12 @@ for (const [name, bad] of Object.entries({
   "a key, even when sealed": (p) => { writeFileSync(join(p.up, "x.txt"), FAKE); p.seal(); }, "a file that breaks the seal": (p) => writeFileSync(join(p.up, "README.md"), "changed\n"), "a file the seal does not name": (p) => writeFileSync(join(p.up, "extra.sh"), "echo hi\n"),
   "a file that hides from git archive": (p) => { writeFileSync(join(p.up, ".gitattributes"), "x.txt export-ignore\n"); p.seal(); writeFileSync(join(p.up, "x.txt"), "hidden\n"); }, "an unnamed link": (p) => symlinkSync("/etc/passwd", join(p.up, "link")),
 })) test("pull refuses " + name, async () => { const p = pair(), was = p.head(p.me); bad(p); p.commit(); const r = await run(["pull"], { root: p.me }); assert.equal(r.code, 1); assert.match(r.err, /Kenzie/); assert.ok(!r.all.includes(FAKE)); assert.equal(p.head(p.me), was); assert.equal(git(p.me, "status", "--porcelain"), ""); p.end(); });
+test("check passes over the Mac's .DS_Store, and nothing else by that name", async () => {
+  const p = pair(), check = () => run(["check"], { root: p.up }); assert.equal((await check()).code, 0);
+  writeFileSync(join(p.up, ".DS_Store"), "\0Bud1"); writeFileSync(join(p.up, "gate/.DS_Store"), "\0Bud1"); const ok = await check(); assert.equal(ok.code, 0, ok.err); assert.match(ok.out, /whole/);
+  writeFileSync(join(p.up, "gate/.DS_Store"), FAKE); const key = await check(); assert.equal(key.code, 1); assert.match(key.err, /like a key/); assert.ok(!key.all.includes(FAKE)); rmSync(join(p.up, "gate/.DS_Store"));
+  writeFileSync(join(p.up, "x.DS_Store"), "x"); assert.match((await check()).err, /does not name/); rmSync(join(p.up, "x.DS_Store"));
+  rmSync(join(p.up, ".DS_Store")); symlinkSync("/etc/passwd", join(p.up, ".DS_Store")); assert.match((await check()).err, /does not name/); p.end();
+});
 test("pull leaves a person's own changes alone", async () => { const p = pair(); writeFileSync(join(p.me, "NOTICE"), "mine\n"); const r = await run(["pull"], { root: p.me }); assert.equal(r.code, 1); assert.equal(readFileSync(join(p.me, "NOTICE"), "utf8"), "mine\n"); p.end(); });
 test("no packages, and no private address or email", () => { assert.ok(!existsSync(join(ROOT, "package.json"))); const all = ["README.md", "bin/kayaka", "gate/answers.json", "gate/server.mjs", "gate/mcp.mjs", "gate/registry.json", "claude/ask-kayaka/README.md", "claude/ask-kayaka/skills/ask-kayaka/SKILL.md", "SECURITY.md", "NOTICE"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n"); assert.ok(!/localhost:\d|@[a-z0-9-]+\.(com|in|org)\b/i.test(all)); });
