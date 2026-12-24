@@ -1,6 +1,7 @@
 [
   { "words": "what is kayaka who meaning name about", "answer": "Kayaka is a Kannada word for work done with care. \"Kayakave Kailasa\" means work is worship. This is Kayaka's small public door: a few plain shell commands and one place to ask." },
-  { "words": "how install start get setup download begin use", "answer": "Copy the repository with git, then run: ./bin/kayaka help. There is nothing else to install; it uses the shell, git and curl that your machine already has." },
+  { "words": "how install start get setup download begin use", "answer": "Run: git clone https://github.com/Kayaka-AI-Economy/kayaka-public.git, then: cd kayaka-public, then: ./bin/kayaka help. There is nothing else to install; it uses the shell, git and curl that your machine already has." },
+  { "words": "join member membership account sign signup register login", "answer": "There is nothing to join here, and you need no account. Ask a question at the gate, or copy the repository with git and run: ./bin/kayaka help." },
   { "words": "commands command list help shell", "answer": "ask, gate, pull, check, licence and help. Run ./bin/kayaka help to see what each one does." },
   { "words": "iphone ipad ios phone mobile safari", "answer": "On an iPhone or iPad, open the gate's address in Safari and type your question. There is no app to install." },
   { "words": "licence license mit apache open source copy sell reuse", "answer": "You may use this under the MIT License or the Apache License 2.0, whichever you prefer. The copyright is held by Sourabh Sheelwant, 2026." },

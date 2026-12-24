@@ -4,7 +4,11 @@
 
 A few plain shell commands and one gate to ask. Nothing to install: it uses the `sh`, `git` and `curl` your machine already has. On an iPhone or iPad, open [the gate](https://ask-kayaka-production.up.railway.app) in Safari.
 
+Get it, then look at the list:
+
 ```sh
+git clone https://github.com/Kayaka-AI-Economy/kayaka-public.git
+cd kayaka-public
 ./bin/kayaka help                  # the list
 ./bin/kayaka ask "what is Kayaka?" # ask through the one gate
 ./bin/kayaka gate                  # is the gate open?
