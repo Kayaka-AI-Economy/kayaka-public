@@ -5,7 +5,7 @@ const MODERN = ["2026-07-28"], LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26
 const INFO = { name: "ask-kayaka", title: "Ask Kayaka", version: "1.0.0" }, CAPS = { tools: {} }, ABOUT = "Answers questions about Kayaka's public door from a small set of approved answers.", FRESH = { ttlMs: 3600000, cacheScope: "public" };
 export const TOOL = {
   name: "ask_kayaka", title: "Ask Kayaka",
-  description: "Returns one approved, fixed answer about Kayaka: what it is, how to start, its commands, using it with Claude or on a phone, privacy, safety, cost and licence. Says so when the answers don't cover the question.",
+  description: "Returns one approved, fixed answer about Kayaka: what it is, how it works, how to start, its commands, using it with Claude or on a phone, privacy, safety, cost and licence. Says so when the answers don't cover the question.",
   inputSchema: { type: "object", properties: { question: { type: "string", minLength: 1, maxLength: 500, description: "The question, in English, without keys, passwords or personal details." } }, required: ["question"], additionalProperties: false },
   annotations: { title: "Ask Kayaka", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
